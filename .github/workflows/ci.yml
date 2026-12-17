@@ -40,3 +40,31 @@ jobs:
           path: |
             win-native/lgwin.dll
             win-native/include/lgwin.h
+
+  python:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: win-native\build_dll.bat
+        shell: cmd
+      - name: Build sdist and wheels
+        working-directory: python
+        shell: bash
+        run: |
+          python -m pip install build
+          python -m build --sdist
+          LIQUIDGLASS_NATIVE=1 python -m build --wheel
+          LIQUIDGLASS_NATIVE=0 python -m build --wheel
+      - name: Import test (native wheel)
+        shell: bash
+        run: |
+          python -m venv /tmp/native && /tmp/native/Scripts/python -m pip install python/dist/*-win_amd64.whl
+          cd /tmp && /tmp/native/Scripts/python -I -c "import liquidglass as lg; assert lg.native_available(), 'lgwin.dll not loaded'; print(lg.__version__)"
+      - name: Import test (pure wheel, OpenGL backend)
+        shell: bash
+        run: |
+          python -m venv /tmp/pure && /tmp/pure/Scripts/python -m pip install python/dist/*-none-any.whl
+          cd /tmp && /tmp/pure/Scripts/python -I -c "import liquidglass as lg, liquidglass_qt as q; assert not lg.native_available(); assert q.SHADER.exists(); print(lg.__version__)"

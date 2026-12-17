@@ -173,6 +173,29 @@ float4 ps(VO i) : SV_Target {
         float cornerK = 1.0 - sst(0.08, 0.40, abs(g.x * g.y) * 2.0);   // burchakda (g diagonal) nuqtaviy yaltirash so'nadi
         float3 specc = (s1 + s2) * spec * 1.3 * max(look.y, 0.0) * cornerK;
         float3 glass = tr * (1.0 - F * 0.9) + refl + tirGlow + specc;
+
+)HLSL" R"HLSL(
+        float3 elit = 0;
+        if (look2.z > 0.001 && hasContent > 0.5) {   // edge-lit glass: the text is a light SOURCE. Its emission is low-passed into a shapeless light field (mip chain) that lights the glass body like a lamp held near it, and is guided to the rim where it leaves as a thin line
+            uint2 ecs; content.GetDimensions(ecs.x, ecs.y);
+            float2 cuv = (px + 0.5) / float2(ecs);
+            float3 f1 = content.SampleLevel(smpMip, cuv, 4.0).rgb;
+            float3 f2 = content.SampleLevel(smpMip, cuv, 5.5).rgb;
+            float3 f3 = content.SampleLevel(smpMip, cuv, 7.0).rgb;
+            float3 field = f1 * 0.35 + f2 * 0.6 + f3 * 0.9;
+            field = 1.0 - exp(-field * 3.0);   // soft saturation: even sparse text lights the glass
+            float fl = dot(field, float3(0.299, 0.587, 0.114));
+            field = lerp(float3(fl, fl, fl), field, 2.2);   // keep the colour of the emitters: white text must not wash the whole glass to grey
+            float2 iuv = clamp((px - g * zR * 1.6 + 0.5) / float2(ecs), 0.0, 1.0);
+            float3 guided = content.SampleLevel(smpMip, iuv, 5.0).rgb + content.SampleLevel(smpMip, iuv, 6.5).rgb;
+            guided = 1.0 - exp(-guided * 4.0);
+            float curv = saturate(length(float2(length(ddx(g)), length(ddy(g)))) * 6.0 * dpr);   // corners and tight bends leak more light
+            float lw = max(1.3 * dpr, zR * 0.05);
+            float lineI = exp(-pow((depth - (0.16 * zR + 1.2 * dpr)) / lw, 2.0));
+            float haze = exp(-depth / max(zR * 0.6, 1.0));
+            elit = (field * 0.2 + guided * (lineI * (2.4 + 3.0 * curv) + haze * 0.3)) * look2.z;
+        }
+        glass += elit;
         if (any(isnan(glass)) || any(isinf(glass))) glass = col;
         glass = clamp(glass, 0.0, 1.0);
         float edge = sst(2.0 * dpr, 0.0, depth) * sst(-1.5 * dpr, 0.0, -d);

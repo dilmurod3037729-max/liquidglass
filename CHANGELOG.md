@@ -4,6 +4,21 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-17
+
+### Added
+- Python package on PyPI: `pip install liquidglass`. The Windows wheel (`win_amd64`) ships `lgwin.dll`; the pure wheel uses the OpenGL backend on Linux and macOS.
+- `liquidglass` import package (`attach`, `Glass`, `native_available`) on top of the existing `liquidglass_qt` and `liquidglass_win` modules.
+- Native Windows: `lg_set_edgelit` (off by default) lets the content layer light the glass from inside.
+- `python/glass_window.py`: puts glass behind a Windows Terminal window.
+- CI builds and import-tests both Python wheels on Windows; tagged releases publish to PyPI and npm.
+
+### Fixed
+- Nested shapes (a button inside a card): the smaller shape's material and tint are used (GLSL shader, web and Qt).
+
+### Web 0.5.0
+- npm `@dilmurod3037729/liquidglass-web@0.5.0`: TypeScript declarations (`index.d.ts`), English docs, demo and error messages, the nested-shape shader fix.
+
 ## [0.5.0] - 2026-11-09
 
 ### Added
@@ -27,5 +42,6 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - Native Windows backend (`lgwin.dll`), Qt 6 backend, per-shape materials, popups, tuner.
 
-[Unreleased]: https://github.com/dilmurod3037729-max/liquidglass/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/dilmurod3037729-max/liquidglass/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/dilmurod3037729-max/liquidglass/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/dilmurod3037729-max/liquidglass/compare/v0.4.0...v0.5.0

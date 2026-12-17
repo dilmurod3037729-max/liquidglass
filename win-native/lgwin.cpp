@@ -56,7 +56,7 @@ struct WinCap;
 struct Ov {
     // WGC rejimida oyna QO'ZG'ALMAS: butun virtual ish stolini qoplaydi, shisha swapchain ichida chiziladi. Aks holda oyna o'rni va tasvir turli kadrlarda yetib borib, orqa fon siljib ketardi.
     bool fixedWin = false; int VX = 0, VY = 0, VW = 0, VH = 0;
-    float fresK = 1.f, rimK = 1.f, lensK = 0.f, topK = 1.f;   // Fresnel va chet yorug'ligi kuchi (1 = oldingi ko'rinish)
+    float fresK = 1.f, rimK = 1.f, lensK = 0.f, topK = 1.f, edgeLitK = 0.f;   // Fresnel va chet yorug'ligi kuchi (1 = oldingi ko'rinish)
     ComPtr<ID3D11Texture2D> bbTex, outTex; ComPtr<ID3D11ShaderResourceView> outSrv; std::atomic<long> outSerial{ 0 };   // oxirgi chiqish (premultiplied alfa): boshqa shisha oynalar buni orqa fon sifatida oladi
     ComPtr<ID3D11RenderTargetView> backRtv;   // orqa fon teksturasiga boshqa shisha oynalarni aralashtirib chizish uchun
     // Tashqi oyna (masalan Windows Terminal) ostiga shisha: shakl oynaning butun ichki maydoni, o'lcham o'zgarsa o'zi moslashadi
@@ -467,8 +467,8 @@ static void uploadConstants(Shared& S, Ov* o, bool debug) {
         std::lock_guard<std::mutex> lk(o->mu);
         if (o->contentNew && o->pcW == o->W && o->pcH == o->H && !o->pendingContent.empty()) {
             if (!o->content) {
-                D3D11_TEXTURE2D_DESC cd{}; cd.Width = o->W; cd.Height = o->H; cd.MipLevels = 1; cd.ArraySize = 1; cd.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
-                cd.SampleDesc.Count = 1; cd.Usage = D3D11_USAGE_DEFAULT; cd.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+                D3D11_TEXTURE2D_DESC cd{}; cd.Width = o->W; cd.Height = o->H; cd.MipLevels = 0; cd.ArraySize = 1; cd.Format = DXGI_FORMAT_B8G8R8A8_UNORM;   // full mip chain: the edge-lit glass samples a heavily blurred copy of the content as a light field
+                cd.SampleDesc.Count = 1; cd.Usage = D3D11_USAGE_DEFAULT; cd.BindFlags = D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_RENDER_TARGET; cd.MiscFlags = D3D11_RESOURCE_MISC_GENERATE_MIPS;
                 if (SUCCEEDED(S.dev->CreateTexture2D(&cd, nullptr, &o->content))) S.dev->CreateShaderResourceView(o->content.Get(), nullptr, &o->contentSrv);
             }
             if (o->content) {
@@ -478,13 +478,14 @@ static void uploadConstants(Shared& S, Ov* o, bool debug) {
                     D3D11_BOX box{ (UINT)r.left, (UINT)r.top, 0, (UINT)r.right, (UINT)r.bottom, 1 };
                     S.ctx->UpdateSubresource(o->content.Get(), 0, &box, o->pendingContent.data() + (size_t)r.top * o->pcStride + (size_t)r.left * 4, o->pcStride, 0);
                 }
+                if (o->edgeLitK > 0.001f && o->contentSrv) S.ctx->GenerateMips(o->contentSrv.Get());
                 o->hasContent = true;
             }
             o->contentNew = false; o->contentFull = false;
         }
     }
     cb.hasContent = o->hasContent ? (o->chameleon >= 2 ? 3.f : (o->chameleon ? 2.f : 1.f)) : 0.f; cb.rimOnly = o->visible ? 1.f : 0.f; cb.frost = (o->frostSigma > 0 && o->blurB) ? 1.f : 0.f; cb.edge = (o->edgeSigma > 0 && o->blurD) ? 1.f : 0.f;
-    cb.look[0] = o->fresK; cb.look[1] = o->rimK; cb.look2[0] = o->lensK; cb.look2[1] = o->topK; cb.look2[2] = cb.look2[3] = 0.f;
+    cb.look[0] = o->fresK; cb.look[1] = o->rimK; cb.look2[0] = o->lensK; cb.look2[1] = o->topK; cb.look2[2] = o->edgeLitK; cb.look2[3] = 0.f;
     cb.winOff[0] = o->fixedWin ? (float)(o->last.x - o->VX) : 0.f; cb.winOff[1] = o->fixedWin ? (float)(o->last.y - o->VY) : 0.f;
     cb.res[0] = (float)o->W; cb.res[1] = (float)o->H; cb.pad[0] = cb.pad[1] = (float)PAD; cb.count = (float)n; cb.debugComposite = debug ? 1.f : 0.f; if (debug && std::getenv("LG_DBG")) cb.debugComposite = (float)std::atoi(std::getenv("LG_DBG"));
     S.ctx->UpdateSubresource(S.gcb.Get(), 0, nullptr, &cb, 0, 0);
@@ -978,6 +979,7 @@ __declspec(dllexport) void lg_set_backend(void* h, int mode) {
     if (o->wgc) { if (o->hwnd) SetWindowDisplayAffinity(o->hwnd, 0); if (o->under && IsWindow(o->target)) SetWindowDisplayAffinity(o->target, 0); }   // oyna yaratilib bo'lgan bo'lsa ham suratga olinadigan bo'lsin (boshqa shisha uni orqa fon sifatida oladi)
 }
 __declspec(dllexport) void lg_set_look(void* h, float fresnel, float rim) { Ov* o = (Ov*)h; if (o) { o->fresK = fresnel; o->rimK = rim; o->dirty = true; } }
+__declspec(dllexport) void lg_set_edgelit(void* h, float k) { Ov* o = (Ov*)h; if (o) { std::lock_guard<std::mutex> lk(o->mu); o->edgeLitK = k; if (!o->pendingContent.empty()) { o->contentFull = true; o->contentNew = true; } o->dirty = true; } }
 __declspec(dllexport) void lg_set_look2(void* h, float lens, float top) { Ov* o = (Ov*)h; if (o) { o->lensK = lens; o->topK = top; o->dirty = true; } }
 __declspec(dllexport) void lg_set_autoclean(void* h, int on) { Ov* o = (Ov*)h; if (o) o->autoClean = on != 0; }
 __declspec(dllexport) void lg_set_hold(void* h, int on) { Ov* o = (Ov*)h; if (o) { o->hold = on != 0; o->needBack = true; } }

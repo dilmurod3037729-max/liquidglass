@@ -9,12 +9,13 @@ Refraction, dispersion, Fresnel and frost in real time, for the web, Qt and nati
 
 [Live demo](https://dilmurod3037729-max.github.io/liquidglass/web/demo/) ·
 [Water demo](https://dilmurod3037729-max.github.io/liquidglass/web/demo/water.html) ·
-[Quick start](#quick-start) ·
+[Install](#install) ·
 [Platforms](#platforms) ·
 [Changelog](CHANGELOG.md)
 
 [![CI](https://github.com/dilmurod3037729-max/liquidglass/actions/workflows/ci.yml/badge.svg)](https://github.com/dilmurod3037729-max/liquidglass/actions/workflows/ci.yml)
 [![npm](https://img.shields.io/npm/v/@dilmurod3037729/liquidglass-web?label=npm)](https://www.npmjs.com/package/@dilmurod3037729/liquidglass-web)
+[![PyPI](https://img.shields.io/pypi/v/liquidglass?label=PyPI)](https://pypi.org/project/liquidglass/)
 [![license](https://img.shields.io/github/license/dilmurod3037729-max/liquidglass)](LICENSE)
 [![stars](https://img.shields.io/github/stars/dilmurod3037729-max/liquidglass?style=flat)](https://github.com/dilmurod3037729-max/liquidglass/stargazers)
 
@@ -35,32 +36,84 @@ thick glass surface, so the edges act like a real lens and shapes can merge like
 | Depth by focus | no | yes |
 | Bends other applications on the desktop (Windows) | no | yes |
 
-## Quick start
+## Install
 
-**Web** (no dependencies, WebGL2)
+| Package | Command | Backends |
+|---|---|---|
+| Web (WebGL2, no dependencies) | `npm install @dilmurod3037729/liquidglass-web` | WebGL2 |
+| Python (PySide6) | `pip install liquidglass` | Direct3D 11 on Windows (`lgwin.dll` ships in the wheel), OpenGL elsewhere |
+| C / C++ / C# on Windows | `liquidglass-win-x64.zip` from the [latest release](https://github.com/dilmurod3037729-max/liquidglass/releases/latest), or `win-native\build_dll.bat` | Direct3D 11 |
 
-```bash
-npm install @dilmurod3037729/liquidglass-web
-```
+### Web (WebGL2)
 
 ```js
 import { createLiquidGlass } from '@dilmurod3037729/liquidglass-web';
 
-const glass = createLiquidGlass(canvas, { mode: 'glass', source: sceneCanvas });
-glass.add({ w: 220, h: 58, radius: 29 }, { x: 300, y: 200 }, labelElement);
+const canvas = document.querySelector('#glass');      // the canvas the glass is drawn on
+const scene = document.querySelector('#scene');       // canvas, image or video that the glass refracts
+const label = document.querySelector('#label');       // optional DOM element that follows the shape
+
+const glass = createLiquidGlass(canvas, { mode: 'glass', source: scene });
+glass.add({ w: 220, h: 58, radius: 29 }, { x: 300, y: 200 }, label);
 glass.params.bevel = 18;
 ```
 
-WebGL cannot read the page DOM, so the glass refracts a `source` (canvas, image or video) that you provide.
+WebGL cannot read the page DOM, so the glass refracts a `source` that you provide.
 Run the demo locally with `node web/scripts/serve.mjs` and open `http://localhost:5173/demo/`. More in [`web/README.md`](web/README.md).
 
-**Python / Qt on Windows**: turns the real buttons of an existing PySide6 app into glass without touching its code
-(see [`python/README.md`](python/README.md)). Download `lgwin.dll` from the [latest release](https://github.com/dilmurod3037729-max/liquidglass/releases/latest) into `win-native/`, or build it (needs Visual Studio with the C++ workload):
+### Python, native backend (Windows)
 
+```python
+import sys
+from PySide6.QtWidgets import QApplication, QPushButton, QVBoxLayout, QWidget
+from liquidglass import attach, native_available
+
+app = QApplication(sys.argv)
+window = QWidget(); layout = QVBoxLayout(window)
+for text in ("Open", "Save"):
+    layout.addWidget(QPushButton(text))
+window.show()
+glass = attach(window)                  # every QPushButton becomes glass; popups and dialogs too
+print("native backend:", native_available())
+sys.exit(app.exec())
 ```
-win-native\build_dll.bat
-python python\popup_demo.py
+
+The glass is drawn by Direct3D 11 in the Windows compositor and refracts everything behind the window, other applications included.
+
+### Python, OpenGL backend (Linux, macOS, Windows)
+
+```python
+import sys
+from PySide6.QtGui import QSurfaceFormat
+fmt = QSurfaceFormat(); fmt.setVersion(3, 3); fmt.setProfile(QSurfaceFormat.CoreProfile)
+QSurfaceFormat.setDefaultFormat(fmt)    # before the QApplication is created
+from PySide6.QtWidgets import QApplication, QPushButton, QVBoxLayout, QWidget
+from liquidglass import attach, Glass
+
+app = QApplication(sys.argv)
+window = QWidget(); QVBoxLayout(window).addWidget(QPushButton("Glass"))
+window.show()
+glass = attach(window, rules=[Glass(QPushButton)], backend="gl")   # the default off Windows
+sys.exit(app.exec())
 ```
+
+The OpenGL backend refracts the window's own content. Rules, materials and parameters: [`python/README.md`](python/README.md).
+
+### C / C++ (Windows DLL)
+
+```cpp
+#include "lgwin.h"                        // win-native/include; link lgwin.lib, ship lgwin.dll next to the exe
+
+void addGlass(HWND hwnd, float dpr) {
+    void* glass = lg_create2(hwnd, 0);    // 0: glass over the window
+    LGShape s[] = { lgRect(40, 40, 360, 220, 16, dpr), lgRect(60, 300, 130, 44, 14, dpr) };
+    s[0].bevel = -0.45f; s[0].thick = 0.3f;   // card: glass rim, clear centre
+    lgSet(glass, lgDefaultParams(dpr), s, 2);
+    // when the window closes: lg_destroy(glass);
+}
+```
+
+A C# binding is in [`win-native/dotnet`](win-native/dotnet); details in [`win-native/README.md`](win-native/README.md).
 
 ## Platforms
 
@@ -69,7 +122,7 @@ python python\popup_demo.py
 | Browsers with WebGL2, Electron | WebGL2 | [`web/`](web/) | Stable, on npm |
 | C++17 core with OpenGL 3.3 and Qt 6 backends | OpenGL | [`core/`](core/) | Stable, golden-tested against the JS port |
 | Windows 11, any window or popup | Direct3D 11 | [`win-native/`](win-native/) | Works, DLL on the releases page |
-| PySide6 apps | Direct3D 11 / OpenGL | [`python/`](python/) | Works, run from source |
+| PySide6 apps | Direct3D 11 / OpenGL | [`python/`](python/) | Works, on PyPI |
 | Windows 10 | | | Untested, may show the yellow capture border |
 
 ## Native Windows backend
@@ -127,7 +180,7 @@ proof that the backend is usable for real work; its source is not part of this r
 | [`web/`](web/) | Dependency-free WebGL2 library (ES modules), demos, Electron host, tests |
 | [`core/`](core/) | C++17 core: shapes, physics, shader source of truth. OpenGL 3.3 demo and Qt 6 backend |
 | [`win-native/`](win-native/) | Windows DLL (Direct3D 11, Windows Graphics Capture), C# binding |
-| [`python/`](python/) | PySide6 integration and demos |
+| [`python/`](python/) | PySide6 integration (the `liquidglass` PyPI package) and demos |
 
 Tests: `cd web && npm test` (the JS core matches the C++ core; the water simulation stays stable at extreme settings).
 

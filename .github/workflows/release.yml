@@ -28,3 +28,68 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "${{ github.ref_name }}" liquidglass-win-x64.zip --title "${{ github.ref_name }}" --notes-file notes.txt --generate-notes
+
+  python-dist:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: win-native\build_dll.bat
+        shell: cmd
+      - name: Build sdist and wheels
+        working-directory: python
+        shell: bash
+        run: |
+          python -m pip install build twine
+          python -m build --sdist
+          LIQUIDGLASS_NATIVE=1 python -m build --wheel
+          LIQUIDGLASS_NATIVE=0 python -m build --wheel
+          python -m twine check dist/*
+      - name: Version matches tag, wheel imports
+        shell: bash
+        run: |
+          python -m venv /tmp/v && /tmp/v/Scripts/python -m pip install python/dist/*-win_amd64.whl
+          cd /tmp && /tmp/v/Scripts/python -I -c "import liquidglass as lg, sys; assert lg.native_available(); assert 'v' + lg.__version__ == '${{ github.ref_name }}', lg.__version__"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: python-dist
+          path: python/dist/
+
+  pypi:
+    needs: python-dist
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: python-dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          skip-existing: true
+
+  npm:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          registry-url: https://registry.npmjs.org
+      - run: npm test
+        working-directory: web
+      - name: Publish if this version is new
+        working-directory: web
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          v=$(node -p "require('./package.json').version")
+          if npm view "@dilmurod3037729/liquidglass-web@$v" version >/dev/null 2>&1; then echo "npm $v already published"; exit 0; fi
+          npm publish --provenance --access public

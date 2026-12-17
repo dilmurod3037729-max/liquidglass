@@ -36,7 +36,8 @@ from PySide6.QtOpenGLWidgets import QOpenGLWidget
 from PySide6.QtWidgets import (QAbstractSpinBox, QApplication, QDialog, QGraphicsOpacityEffect, QLabel, QLineEdit, QPlainTextEdit,
                                QPushButton, QTextEdit, QWidget)
 
-SHADER = Path(__file__).resolve().parent.parent / "core" / "shaders" / "liquidglass.frag"
+_HERE = Path(__file__).resolve().parent
+SHADER = next((p for p in (_HERE / "liquidglass" / "liquidglass.frag", _HERE.parent / "core" / "shaders" / "liquidglass.frag") if p.exists()), _HERE.parent / "core" / "shaders" / "liquidglass.frag")
 GL_TRIANGLES, GL_BLEND, GL_DEPTH_TEST = 0x0004, 0x0BE2, 0x0B71
 
 DEFAULT_PARAMS = dict(ior=1.55, thick=40.0, bevel=26.0, disp=0.04, blur=0.35, spec=1.1, absorb=0.2, merge=1.0, shadow=0.45)

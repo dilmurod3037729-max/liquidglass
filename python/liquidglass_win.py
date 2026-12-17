@@ -22,7 +22,7 @@ def _load():
     if sys.platform != "win32":
         return None
     here = Path(__file__).resolve().parent
-    for p in (here / "lgwin.dll", here.parent / "win-native" / "lgwin.dll"):
+    for p in (here / "liquidglass" / "lgwin.dll", here / "lgwin.dll", here.parent / "win-native" / "lgwin.dll"):
         if p.exists():
             dll = ctypes.CDLL(str(p))
             dll.lg_create.restype = ctypes.c_void_p

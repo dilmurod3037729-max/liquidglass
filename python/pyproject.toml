@@ -1,0 +1,42 @@
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[project]
+name = "liquidglass"
+dynamic = ["version"]
+description = "Liquid glass material for PySide6 (Qt Widgets) apps: native Direct3D 11 backend on Windows, OpenGL backend elsewhere"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.9"
+dependencies = ["PySide6>=6.5"]
+keywords = ["qt", "pyside6", "glass", "glassmorphism", "liquid-glass", "ui", "shader"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Win32 (MS Windows)",
+    "Environment :: X11 Applications :: Qt",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: MacOS",
+    "Programming Language :: Python :: 3",
+    "Topic :: Software Development :: User Interfaces",
+]
+
+[project.urls]
+Homepage = "https://github.com/dilmurod3037729-max/liquidglass"
+Source = "https://github.com/dilmurod3037729-max/liquidglass/tree/main/python"
+Changelog = "https://github.com/dilmurod3037729-max/liquidglass/blob/main/CHANGELOG.md"
+Issues = "https://github.com/dilmurod3037729-max/liquidglass/issues"
+
+[tool.hatch.version]
+path = "liquidglass/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+only-include = ["liquidglass", "liquidglass_qt.py", "liquidglass_win.py"]
+
+[tool.hatch.build.targets.sdist]
+only-include = ["liquidglass", "liquidglass_qt.py", "liquidglass_win.py", "hatch_build.py", "README.md", "LICENSE"]
+
+[tool.hatch.build.hooks.custom]

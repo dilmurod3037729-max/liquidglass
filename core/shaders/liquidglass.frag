@@ -77,7 +77,10 @@ float sdAll(vec2 p){
       if (bd > d + max(uMerge, 0.5)) continue;
     }
     float di = sdDrop(p, i);
-    if (di < d) { bm = min(r.z, r.w); bt = shp(i, 3); bmat = shp(i, 1).zw; }
+    float bi = min(r.z, r.w);
+    // Nested shapes (a button inside a card/window): the smaller one wins, its material and tint are used
+    bool take = (d < 0.0 && di < 0.0) ? bi < bm : di < d;
+    if (take) { bm = bi; bt = shp(i, 3); bmat = shp(i, 1).zw; }
     d = smin(d, di, max(uMerge, 0.5));
   }
   gMin = bm;

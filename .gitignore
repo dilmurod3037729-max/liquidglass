@@ -10,3 +10,7 @@ build/
 *.obj
 *.lib
 *.exp
+out/
+*.egg-info/
+__pycache__/
+python/dist/

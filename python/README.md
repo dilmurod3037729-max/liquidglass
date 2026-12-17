@@ -1,8 +1,18 @@
-# liquidglass_qt (PySide6)
+# liquidglass for PySide6
 
 Turns **any widget** of a PySide6 (Qt Widgets) app (button, card/container, table, input field, popup/dialog) into a liquid glass
-material, without touching the app's code. No extra package is needed (only PySide6): the glass lives in a `QOpenGLWidget`, and the
-shader is `../core/shaders/liquidglass.frag` (the same as the web and C++ versions).
+material, without touching the app's code. On Windows the glass is drawn by the native Direct3D 11 backend (`lgwin.dll`, shipped in
+the wheel); on Linux and macOS it lives in a `QOpenGLWidget`. The shader is `core/shaders/liquidglass.frag`, the same source as the web
+and C++ versions.
+
+```
+pip install liquidglass
+```
+
+The only dependency is PySide6. `from liquidglass import attach, Glass` is the same as importing from the `liquidglass_qt` module;
+`liquidglass_win` holds the native backend. Working from a clone instead: run `win-nativeuild_dll.bat` and put `python/` on the path.
+
+Source: <https://github.com/dilmurod3037729-max/liquidglass>
 
 ```python
 from PySide6.QtGui import QSurfaceFormat
